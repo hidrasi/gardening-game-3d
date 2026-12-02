@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Kebun Senja — Taman Nusantara</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1c2f1a;
+    font-family: Georgia, 'Times New Roman', serif; color: #f2e6c8; }
+  #app, #app canvas { position: fixed; inset: 0; }
+  .hidden { display: none !important; }
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .panel { background: rgba(18, 38, 18, 0.78); border: 1px solid rgba(190, 220, 130, 0.55);
+    border-radius: 8px; padding: 8px 12px; }
+  #hud-top-left { position: absolute; top: 12px; left: 12px; min-width: 250px; }
+  #hud-day { font-size: 19px; font-weight: bold; color: #ffe9a8; }
+  #hud-phase { font-size: 13px; margin-top: 2px; }
+  #hud-phase.day { color: #9fd4ff; }
+  #hud-phase.night { color: #c9a7ff; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+  .bar-row .label { width: 64px; }
+  .bar { flex: 1; height: 11px; background: #223; border-radius: 5px; overflow: hidden; }
+  .bar > div { height: 100%; }
+  #hud-water-fill { background: linear-gradient(90deg, #3f8fd2, #7cc4ff); }
+  #hud-coins { font-size: 16px; color: #ffd76a; margin-top: 6px; }
+  /* kalender musim: 4 musim, 7 hari tiap musim */
+  #hud-calendar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; }
+  .cal-season { background: rgba(18, 38, 18, 0.78); border: 1px solid rgba(190, 220, 130, 0.4);
+    border-radius: 8px; padding: 5px 8px; text-align: center; }
+  .cal-season.current { border-color: #ffd76a; box-shadow: 0 0 8px rgba(255, 215, 106, 0.5); }
+  .cal-name { font-size: 12px; font-weight: bold; color: #ffe9a8; }
+  .cal-days { display: flex; gap: 2px; margin-top: 3px; justify-content: center; }
+  .cal-day { width: 8px; height: 8px; border-radius: 50%; background: #3a5a3a; display: inline-block; }
+  .cal-day.done { background: #7cc46a; }
+  .cal-day.today { background: #ffd76a; box-shadow: 0 0 5px #ffd76a; }
+  #hud-top-right { position: absolute; top: 12px; right: 12px; max-width: 360px; text-align: right; }
+  #hud-inv { font-size: 13px; line-height: 1.55; text-align: left; }
+  .inv-row { padding: 1px 0; }
+  .inv-row.selected { color: #ffd76a; font-weight: bold; }
+  .inv-key { display: inline-block; background: #ffd76a; color: #223; border-radius: 3px;
+    padding: 0 5px; font-size: 11px; font-weight: bold; margin-right: 4px; }
+  .inv-row.total { border-top: 1px solid rgba(190, 220, 130, 0.4); margin-top: 4px; padding-top: 4px;
+    font-size: 12px; color: #dceeff; }
+  #hud-hint { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+    font-size: 15px; color: #ffe9a8; text-shadow: 0 2px 6px #000; background: rgba(18, 38, 18, 0.7);
+    padding: 6px 14px; border-radius: 8px; white-space: nowrap; }
+  #hud-controls { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: #dceeff;
+    background: rgba(18, 38, 18, 0.7); padding: 7px 10px; border-radius: 8px; line-height: 1.6; }
+  #hud-message { position: absolute; top: 15%; left: 50%; transform: translateX(-50%);
+    font-size: 19px; color: #ffe9a8; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity 0.3s;
+    text-align: center; max-width: 70%; }
+  #hud-message.show { opacity: 1; }
+  /* ---------- Layar judul / akhir musim ---------- */
+  .screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at center, rgba(18, 38, 18, 0.25), rgba(6, 16, 8, 0.82)); }
+  .screen h1 { font-size: 54px; margin: 0; color: #ffd76a; text-shadow: 0 3px 0 #6a4a12, 0 6px 18px #000;
+    letter-spacing: 3px; }
+  .screen h2 { font-size: 20px; font-weight: normal; color: #f2e6c8; margin: 10px 0 0; }
+  .screen p { font-size: 16px; line-height: 1.7; max-width: 640px; color: #dceeff; }
+  .screen .keys { font-size: 14px; color: #ffe9a8; background: rgba(18, 38, 18, 0.85);
+    padding: 10px 16px; border-radius: 8px; border: 1px solid rgba(190, 220, 130, 0.5); line-height: 1.8; }
+  .screen .big { font-size: 22px; color: #ffd76a; margin-top: 18px; }
+  .screen .stats { font-size: 17px; color: #fff; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js",
+    "three/addons/": "./vendor/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud" class="hidden">
+  <div id="hud-top-left" class="panel">
+    <div id="hud-day">Hari 1 · 06:00</div>
+    <div id="hud-phase" class="day">Pagi</div>
+    <div class="bar-row"><span class="label" id="hud-water-text">Air 100</span><div class="bar"><div id="hud-water-fill"></div></div></div>
+    <div id="hud-coins">Koin 40</div>
+  </div>
+  <div id="hud-calendar"></div>
+  <div id="hud-top-right" class="panel"><div id="hud-inv"></div></div>
+  <div id="hud-hint"></div>
+  <div id="hud-controls">WASD jalan · Shift lari · E tanam / panen / jual · Q siram · F isi ember di sumur<br>1-5 pilih benih · B beli benih di pasar · Klik/Spasi usir ulat · M suara · P jeda</div>
+  <div id="hud-message"></div>
+</div>
+
+<div id="screen-title" class="screen">
+  <h1>KEBUN SENJA</h1>
+  <h2>Taman Nusantara — tanam, siram, panen, dan jual sebelum musim berganti!</h2>
+  <p>Kamu Sari, pekebun di sebuah taman di kaki bukit. Tanam <b>cabai, tomat, wortel,
+  jagung, dan labu</b> di 8 bed kebunmu, siram dengan ember, dan panen saat matang.
+  Jual hasil panen di <b>lapak pasar</b>, beli benih baru, dan waspadai <b>ulat</b>
+  yang mengincar tanaman matangnya. Hujan menyiram gratis — musim Kemarau mengeringkan
+  tanah lebih cepat. Capai <b>500 koin</b> dalam satu musim untuk gelar Panen Raya!</p>
+  <div class="keys">WASD — jalan &nbsp;·&nbsp; E — tanam / panen / jual<br>
+  Q — siram bed &nbsp;·&nbsp; F — isi ember di sumur &nbsp;·&nbsp; B — beli benih di pasar<br>
+  1-5 — pilih benih &nbsp;·&nbsp; Klik / Spasi — usir ulat &nbsp;·&nbsp; Seret mouse — putar kamera</div>
+  <div class="big">Tekan Enter atau klik untuk mulai</div>
+</div>
+
+<div id="screen-season" class="screen hidden">
+  <h1>MUSIM SELESAI</h1>
+  <h2 id="season-reason">Panen Raya!</h2>
+  <p class="stats" id="season-stats"></p>
+  <div class="big">Tekan Enter untuk musim berikutnya · R untuk mulai dari awal</div>
+</div>
+
+<div id="screen-over" class="screen hidden">
+  <h1>KEBUN SENJA</h1>
+  <h2 id="over-reason">Musim telah berakhir.</h2>
+  <p class="stats" id="over-stats"></p>
+  <div class="big">Tekan R untuk mencoba lagi</div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
